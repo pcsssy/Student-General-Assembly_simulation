@@ -21,8 +21,10 @@ export function Clock(){
  },200)
  return ()=>clearInterval(tick)
  },[s.panel,s.pace,manual,seconds])
+ if(s.speaker==='나'&&s.log.at(-1)?.voice)return <div className="clock">녹음 발언　·　R 다시 듣기　/　Enter 발언 마치기</div>
  if(manual)return <div className="clock">{s.phase===11?'내 표를 선택하세요':'시간 제한 없음　·　Space 발언 신청　/　Enter '+(s.phase===7?'토론으로':'표결로')}</div>
  return <div className="clock">{s.pace===0?'수동 진행　·　Enter 다음 대사':fraction>=1?'음성 재생 중':'다음 대사까지 '+Math.ceil(seconds*(1-fraction))+'초'}　·　T {s.pace?'자동 진행 끄기':'자동 진행 켜기'}</div>
 }
+
 
 

@@ -38,7 +38,7 @@ export function listener(x:number,z:number,yaw:number){
 }
 let active:SpeechSynthesisUtterance|undefined
 export const isSpeaking=()=>Boolean(active&&window.speechSynthesis?.speaking)
-export function say(name:string,msg:string){
+export function say(name:string,msg:string,onFailure?:()=>void){
  const s=get()
  if(!window.speechSynthesis)return
  active=undefined
@@ -48,8 +48,10 @@ export function say(name:string,msg:string){
  const voices=speechSynthesis.getVoices().filter(v=>v.lang.startsWith('ko'))
  if(voices.length)u.voice=voices[name.length%voices.length]
  u.onstart=()=>{active=u}
- u.onend=u.onerror=()=>{if(active===u)active=undefined}
+ u.onend=()=>{if(active===u)active=undefined}
+ u.onerror=e=>{if(active===u)active=undefined;if(!['canceled','interrupted'].includes(e.error))onFailure?.()}
  speechSynthesis.speak(u)
 }
+
 
 

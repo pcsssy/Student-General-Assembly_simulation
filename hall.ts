@@ -27,6 +27,7 @@ export function paint(draw:(c:CanvasRenderingContext2D)=>void,w=1536,h=640){
  const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;return tex
 }
 export function hall(){
+ const flags:T.CanvasTexture[]=[]
  const root=new T.Group(),b=batch(root),a=b.add.bind(b)
  function plane(tex:T.Texture,x:number,y:number,z:number,w:number,h:number,ry=0){
  const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex}))
@@ -88,7 +89,7 @@ export function hall(){
  for(let j=0;j<4;j++){
  const z=-3+j*5
  const flag=paint(c=>{c.fillStyle=j%2?'#871f30':'#142d58';c.fillRect(0,0,320,1024);c.textAlign='center';c.fillStyle='#f7d897';c.font='bold 155px Georgia';c.fillText('H',160,198);c.fillStyle='white';c.font='bold 85px Malgun Gothic';[...'해온대학교'].forEach((ch,i)=>c.fillText(ch,160,388+i*124))},320,1024)
- plane(flag,k*10.84,6.3,z,1.6,4.95,-k*Math.PI/2)
+ flags.push(flag);plane(flag,k*10.84,6.3,z,1.6,4.95,-k*Math.PI/2)
  }
  }
  a('box','#793c20',0,1.62,-8,1.08,1.14,.65)
@@ -96,19 +97,38 @@ export function hall(){
  a('pole','#171921',0,2.44,-8,.038,.44,.038,-.5)
  a('oval','#181819',0,2.64,-8.12,.1,.1,.19)
  a('box','#0e121b',0,5.19,-12.22,13.26,5.68,.35)
- plane(label('2026학년도   해온대학교   정기 학생총회','#f3e7ce','#112954'),0,8.95,-11.93,13.5,1.18)
+ const banner=plane(label('정기 학생총회','#f3e7ce','#112954'),0,8.95,-11.93,13.5,1.18)
  const screen=plane(paint(()=>{}),0,5.19,-12,12.96,5.4)
- let last=''
+ let last='',previous=''
  function refresh(){
  const s=get(),p=s.home?0:s.phase,title=p===0?'정기 학생총회':p===12?outcome(s):phases[p]
- const sub=p===0?'HAEON UNIVERSITY    /    STUDENT ASSEMBLY':p===12?'찬성  '+s.yes+'      반대  '+s.no+'      기권  '+s.pass:agendas[s.agenda][0]
+ if(s.school!==previous){
+ previous=s.school;last=''
+ const old=banner.material.map
+ banner.material.map=label('2026학년도   '+s.school+'   정기 학생총회','#f3e7ce','#112954')
+ old?.dispose()
+ flags.forEach((tex,j)=>{
+ const c=(tex.image as HTMLCanvasElement).getContext('2d')!
+ c.fillStyle=j%2?'#871f30':'#142d58';c.fillRect(0,0,320,1024)
+ c.textAlign='center';c.fillStyle='#f7d897';c.font='bold 104px Malgun Gothic';c.fillText('◆',160,170)
+ c.fillStyle='white';const letters=Array.from(s.school.replace(/\s/g,''))
+ if(letters.length<=9){
+ const step=Math.min(126,700/letters.length);c.font='bold '+Math.floor(step*.76)+'px Malgun Gothic'
+ letters.forEach((ch,i)=>c.fillText(ch,160,650+(i-(letters.length-1)/2)*step))
+ }else{
+ c.save();c.translate(160,586);c.rotate(Math.PI/2);c.font='bold 96px Malgun Gothic';c.fillText(s.school,0,30,770);c.restore()
+ }
+ tex.needsUpdate=true
+ })
+ }
+ const sub=p===0?'STUDENT ASSEMBLY    /    2026':p===12?'찬성  '+s.yes+'      반대  '+s.no+'      기권  '+s.pass:agendas[s.agenda][0]
  if(last===title+sub)return
  last=title+sub
  const t=screen.material.map!,c=(t.image as HTMLCanvasElement).getContext('2d')!
  const g=c.createLinearGradient(0,0,1450,500);g.addColorStop(0,'#11224e');g.addColorStop(.53,'#204c96');g.addColorStop(1,'#091b49');c.fillStyle=g;c.fillRect(0,0,1536,640)
  for(let i=0;i<40;i++){c.strokeStyle='#75beff55';c.lineWidth=2;c.beginPath();c.moveTo(0,320+i*9);c.bezierCurveTo(510,950,1280,390+i*12,1536,112+i*14);c.stroke()}
- c.textAlign='center';c.fillStyle='#ffdda0';c.font='bold 52px Malgun Gothic';c.fillText('2 0 2 6    해 온 대 학 교',768,176)
- c.fillStyle='white';c.font='bold 156px Malgun Gothic';c.fillText(title,768,381,1380);c.font='bold 39px Malgun Gothic';c.fillText(sub,768,495);t.needsUpdate=true
+ c.textAlign='center';c.fillStyle='#ffdda0';c.font='bold 52px Malgun Gothic';c.fillText('2 0 2 6    '+s.school,768,176,1390)
+ c.fillStyle='white';c.font='bold 156px Malgun Gothic';c.fillText(title,768,381,1380);c.font='bold 39px Malgun Gothic';c.fillText(sub,768,495,1420);t.needsUpdate=true
  }
  for(const {x,y,z} of seats){
  a('box','#351e27',x,y+.3,z,.7,.58,.55)
@@ -126,4 +146,5 @@ export function hall(){
  b.finish();refresh()
  return {root,refresh}
 }
+
 

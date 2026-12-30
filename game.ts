@@ -1,15 +1,23 @@
 ﻿import {create} from 'zustand'
-import agendas from './agendas.json'
-import discussion from './discussion.json'
+import {school,selected,sessionLength,agendas,discussion,persist} from './profile'
 export {agendas}
 type RecordEntry={id:number,yes:number,no:number,pass:number,result:string}
 export const lengths=[1,3,5]
 export const paceNames=['수동','빠르게','보통','여유롭게']
 export const phases=['입장 대기','출석 집계','성원 보고','개회 선언','인사말','안건 상정','제안 설명','질의응답','찬성 토론','반대 토론','자유발언','전자 표결','결과 발표','폐회','참여 기록','정회 · 인증 지연','정족수 미달']
-const initial={beat:0,history:[] as RecordEntry[],phase:0,panel:'',seated:false,near:'',count:0,speeches:0,qa:0,total:0,yes:0,no:0,pass:0,reply:'',speaker:'',reaction:'',bias:0,round:0}
-export const useGame=create(()=>({...initial,home:true,agenda:0,first:0,length:3,pace:2,lastPace:2,quality:1,master:75,voice:85,fx:60,muted:false,scenario:0,speed:1,sensitivity:1}))
+export type Speech={title:string,text:string,voice?:string,ext?:string,question:boolean}
+const initial={log:[] as Speech[],beat:0,history:[] as RecordEntry[],phase:0,panel:'',seated:false,near:'',count:0,speeches:0,qa:0,total:0,yes:0,no:0,pass:0,reply:'',speaker:'',reaction:'',bias:0,round:0}
+export const useGame=create(()=>({...initial,school,stored:true,home:true,agenda:selected,first:0,length:sessionLength,pace:2,lastPace:2,quality:1,master:75,voice:85,fx:60,muted:false,scenario:0,speed:1,sensitivity:1}))
 export const get=useGame.getState,set=useGame.setState
+export function saveProfile(name:string,index:number){
+ set({school:name,agenda:index,stored:persist(name,index,get().length),panel:''})
+}
+export function clearSpeech(){
+ for(const entry of get().log)if(entry.voice)URL.revokeObjectURL(entry.voice)
+ set({log:[]})
+}
 export function start(){
+ clearSpeech()
  const s=get()
  set({...initial,first:s.agenda,home:false,count:s.scenario===1?186:s.scenario===2?193:226,round:s.round+1})
 }
@@ -17,7 +25,7 @@ type Game=ReturnType<typeof get>
 function dialogue(s:Game):string[][]{
  const a=agendas[s.agenda],d=discussion[s.agenda]
  switch(s.phase){
- case 0:return [['운영 스태프','해온대학교 대강당에 오신 것을 환영합니다. 입장하시는 동안 강당을 자유롭게 둘러보세요.'],['사회자','오늘은 안건 '+s.length+'건을 심의합니다. 통로에서 F를 누르면 빈자리에 앉을 수 있습니다.']]
+ case 0:return [['운영 스태프',s.school+' 대강당에 오신 것을 환영합니다. 입장하시는 동안 강당을 자유롭게 둘러보세요.'],['사회자','오늘은 안건 '+s.length+'건을 심의합니다. 통로에서 F를 누르면 빈자리에 앉을 수 있습니다.']]
  case 4:return [['총학생회장','늦은 시간까지 남아 주신 학우 여러분, 고맙습니다. 오늘 결정된 사항은 다음 주 대학 본부와의 간담회에서 전달하겠습니다.'],['사회자','안건마다 질의와 토론을 거쳐 투표합니다. 질의응답과 자유발언 순서에는 여러 번 발언하셔도 됩니다.']]
  case 6:return [['부총학생회장',a[1]],['부총학생회장',d[0]]]
  case 7:return [['질문 학생',a[2]],['부총학생회장',a[3]],['질문 학생',d[1]],['부총학생회장',d[2]],['사회자','더 궁금한 점이 있으신가요? 질문을 마치면 찬반 토론을 시작하겠습니다.']]
@@ -27,7 +35,7 @@ function dialogue(s:Game):string[][]{
  }
 }
 export function waits(s:Game){
- return s.phase===11||(!s.reply&&(s.phase===10||(s.phase===7&&s.beat===dialogue(s).length-1)))
+ return (s.speaker==='나'&&!!s.log.at(-1)?.voice)||s.phase===11||(!s.reply&&(s.phase===10||(s.phase===7&&s.beat===dialogue(s).length-1)))
 }
 export function duration(s:Game){
  const base=s.phase===0&&!s.beat?30:s.phase===1?18:12
@@ -40,10 +48,10 @@ export function line(s:ReturnType<typeof get>){
  const scripted=dialogue(s)[s.beat]
  if(scripted)return scripted
  return [
- ['운영 스태프','해온대학교 대강당에 오신 것을 환영합니다. 잠시 후 총회를 시작합니다.'],
+ ['운영 스태프',s.school+' 대강당에 오신 것을 환영합니다. 잠시 후 총회를 시작합니다.'],
  ['서기','지금부터 현장 인증을 마친 회원 수를 집계하겠습니다.'],
  ['서기','총 '+s.count+'명 출석으로 개의 정족수 200명을 충족했습니다.'],
- ['총학생회장','지금부터 해온대학교 정기 학생총회 개회를 선언합니다.'],
+ ['총학생회장','지금부터 '+s.school+' 정기 학생총회 개회를 선언합니다.'],
  ['사회자','반갑습니다. 질문이나 의견이 있으신 분은 해당 순서에 손을 들어 주세요.'],
  ['총학생회장','제'+(s.history.length+1)+'호 안건, '+a[0]+'을 상정합니다.'],
  ['부총학생회장',a[1]],
@@ -63,7 +71,7 @@ export function next(){
  const s=get(),p=s.phase
  if(s.panel||s.home||p===11||p===14)return
  if(s.speaker==='나'){
- const question=s.reaction==='추가 질문'
+ const question=s.phase===7
  if(s.reaction==='반론'){set({speaker:'토론 학생',reply:'구체적인 실행 방법도 궁금합니다. '+agendas[s.agenda][2],reaction:''});return}
  set({speaker:question?'부총학생회장':'사회자',reply:question?s.reply===agendas[s.agenda][2]?agendas[s.agenda][3]:'질문을 회의록에 남기고 해당 부서에 확인한 뒤 답변을 공지하겠습니다.':'발언 감사합니다. 추가 의견이 있으시면 다시 손을 들어 주세요.',reaction:''})
  return
@@ -86,13 +94,16 @@ export function vote(v:number){
  const record={id:s.agenda,yes,no,pass,result:yes>s.count/2?'가결':'부결'}
  set({phase:12,beat:0,pass,yes,no,history:[...s.history,record],reply:'',speaker:''})
 }
-export function speak(t:string){
+export function speak(t:string,voice?:string,ext?:string){
  const s=get(), q=s.phase===7, why=/때문|그래서|근거|예산|비용|경우|하면|위해|므로|부담|필요|\d/.test(t)
- const score=Math.min(100,Math.min(40,new Set(t).size*2)+(why?35:0)+(/[.?!요다]$/.test(t)?15:0)+(t.length<140?10:0))
- const reaction=q?'추가 질문':score>=90?'환호':score>=68?'박수':score>=50?'반론':score>=35?'웅성거림':'침묵'
+ const score=voice?0:Math.min(100,Math.min(40,new Set(t).size*2)+(why?35:0)+(/[.?!요다]$/.test(t)?15:0)+(t.length<140?10:0))
+ const reaction=voice?'발언 기록':q?'추가 질문':score>=90?'환호':score>=68?'박수':score>=50?'반론':score>=35?'웅성거림':'침묵'
  const bias=/반대/.test(t)?-1:/찬성/.test(t)?1:0
- set({panel:'',speaker:'나',reply:t,reaction,speeches:s.speeches+1,total:s.total+score,qa:s.qa+Number(q),bias:Math.max(-20,Math.min(20,s.bias+bias*Math.floor(score/12)))})
+ const entry={title:agendas[s.agenda][0],text:t,voice,ext,question:q}
+ set({log:[...s.log,entry],panel:'',speaker:'나',reply:t,reaction,speeches:s.speeches+1,total:s.total+score,qa:s.qa+Number(q),bias:Math.max(-20,Math.min(20,s.bias+bias*Math.floor(score/12)))})
 }
+
+
 
 
 
