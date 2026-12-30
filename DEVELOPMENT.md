@@ -1,5 +1,9 @@
 ﻿# 2026-12-30 개발 기록
 
+## 2026-12-31 Workers 설치 오류
+
+pnpm 9.10.0에서 packages가 없는 pnpm-workspace.yaml로 설치 오류를 재현했다. 루트 패키지를 명시하고 별도 폴더에서 pnpm install --frozen-lockfile, pnpm run build와 시나리오 검사 90건을 통과했다. Workers에서 정적 파일만 서비스하도록 wrangler.jsonc에 빌드 명령과 dist를 지정했다.
+
 ## 2026-12-31 학교 맞춤 설정 및 발언 검토
 
 - profile.ts와 Setup.tsx에서 사용자 안건을 기본 JSON과 분리하고 localStorage로 저장한다. 가상 대학 이름을 강당과 화면 전반에 반영한다. 사용자 안건의 보충 문답은 고정 서식으로 작성하며 생성형 AI를 쓰지 않는다.

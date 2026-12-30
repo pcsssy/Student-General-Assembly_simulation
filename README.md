@@ -22,7 +22,7 @@ R 또는 결과 화면의 내 발언 다시 듣기에서 발언을 재생한다.
 
 Node 22.12 이상과 pnpm을 준비한다. 이 디렉터리에서 pnpm install --frozen-lockfile 후 pnpm dev로 실행한다. pnpm build는 타입 검사 후 dist와 상위 폴더의 단일 실행 HTML을 갱신한다. 상위 HTML에 직접 쓴 내용은 재빌드 시 사라진다.
 
-GitHub 저장소에는 이 폴더의 소스와 잠금 파일을 커밋한다. Cloudflare Pages에서 저장소를 연결하고 이 폴더를 루트로 지정한다. 빌드 명령은 pnpm build, 출력은 dist, 환경변수 NODE_VERSION은 24로 설정한다. 계정 연결과 공개 배포는 수행하지 않았다.
+Cloudflare Workers Builds에서 main 브랜치의 저장소 루트를 사용한다. 배포 명령은 `npx wrangler deploy`다. wrangler.jsonc가 `pnpm run build`를 실행하고 dist 폴더만 업로드하므로 대시보드의 별도 빌드 명령은 비워도 된다. Pages를 별도로 사용할 경우에는 빌드 명령을 `pnpm run build`, 출력 폴더를 dist로 지정한다.
 
 ## 구성과 검증
 
