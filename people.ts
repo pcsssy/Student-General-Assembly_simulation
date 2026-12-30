@@ -1,4 +1,4 @@
-﻿import * as T from 'three'
+import * as T from 'three'
 import {seats} from './hall'
 import {get} from './game'
 export function people(){
@@ -8,17 +8,20 @@ export function people(){
  const mesh=new T.InstancedMesh(new T.SphereGeometry(.5,n?12:7,n?10:5),new T.MeshStandardMaterial(),6500)
  mesh.frustumCulled=false;root.add(mesh);return mesh
  })
+ const forward=new T.Vector3()
  let time=-1
  function update(t:number,cam:T.Camera){
  const s=get()
  if(t-time<1/[10,19,28][s.quality])return
  time=t
+ cam.getWorldDirection(forward)
  meshes.forEach(m=>m.count=0)
  bodies.forEach(({x,y,z},i)=>{
  if(i>=120&&i%10===0&&i<240)return
  const seed=i*37%101,staff=i>=240,stage=staff&&i<244,p=s.home?0:s.phase
  if(i>=244)z+=Math.min(19,p===13?(t%10)*2:p===0?Math.max(0,15-(t%20)*2):0)
  const dx=cam.position.x-x,dz=cam.position.z-z,near=dx*dx+dz*dz<[20,57,110][s.quality]||staff
+ if(s.touch&&dx*forward.x+dz*forward.z>1.5&&Math.abs(forward.y)<.5)return
  const mesh=meshes[+near],beat=t*(3+seed%4)+seed
  const speaking=i===({7:123,8:41,9:171,3:240,4:242,5:240,6:241,1:243,12:243} as Record<number,number>)[p]
  const clap=(p===4||p===13||['박수','환호'].includes(s.reaction))&&seed%3!==1

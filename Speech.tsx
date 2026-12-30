@@ -1,4 +1,4 @@
-﻿import React,{useEffect,useRef,useState} from 'react'
+import React,{useEffect,useRef,useState} from 'react'
 import {useGame} from './game'
 import {say} from './audio'
 
@@ -61,7 +61,7 @@ export function Replay(){
  }
  useEffect(()=>()=>stop(),[])
  return <><p>이번 회차의 발언입니다. 처음으로 돌아가면 기록이 사라집니다.</p>
- {!s.log.length&&<p>아직 발언이 없습니다. 질의응답이나 자유발언에서 Space를 눌러 주세요.</p>}
+ {!s.log.length&&<p>아직 발언이 없습니다. 질의응답이나 자유발언에서 {s.touch?'손들기를':'Space를'} 눌러 주세요.</p>}
  {info&&<p role="status">{info}</p>}
  {s.log.map((entry,i)=><div className="record" key={i}><small>{i+1} · {entry.title} / {entry.question?'질문':'의견'}</small>
  {entry.voice?<><audio controls src={entry.voice} onPlay={e=>{if(current.current!==e.currentTarget)stop();current.current=e.currentTarget;show('')}}/><a download={'발언-'+(i+1)+entry.ext} href={entry.voice}>녹음 저장</a></>:<>

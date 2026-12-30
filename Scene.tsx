@@ -1,4 +1,4 @@
-﻿import React,{useMemo,useEffect} from 'react'
+import React,{useMemo,useEffect} from 'react'
 import {Canvas,useFrame} from '@react-three/fiber'
 import {Physics,RigidBody,CuboidCollider,useRapier} from '@react-three/rapier'
 import {PerspectiveCamera} from '@react-three/drei'
@@ -7,6 +7,7 @@ import {blocks,height,hall} from './hall'
 import {people} from './people'
 import {get,set,useGame} from './game'
 import {effect,listener} from './audio'
+import {stick} from './Touch'
 const keys=new Set<string>()
 
 let yaw=0,pitch=0,round=-1,steps=0
@@ -17,7 +18,7 @@ function World(){
  useEffect(()=>{
  const down=(e:KeyboardEvent)=>keys.add(e.code),up=(e:KeyboardEvent)=>keys.delete(e.code),blur=()=>keys.clear()
  function look(e:MouseEvent){
- const s=get();if(s.home||s.panel||(!document.pointerLockElement&&!e.buttons))return
+ const s=get();if(s.touch||s.home||s.panel||(!document.pointerLockElement&&!e.buttons))return
  yaw-=e.movementX*.002*s.sensitivity;pitch=T.MathUtils.clamp(pitch-e.movementY*.002*s.sensitivity,-1.41,1.41)
  }
  window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',blur);window.addEventListener('mousemove',look)
@@ -30,6 +31,8 @@ function World(){
  if(s.home){
  p.set(.48*Math.sin(t*.13),4.55+.12*Math.sin(t*.21),9.7+.45*Math.sin(t*.11))
  c.rotation.set(-.065,0,0,'YXZ');c.filmOffset=-Math.min(6.4,4*c.aspect);c.fov=61
+ if(s.touch&&c.aspect>=1)c.filmOffset=-Math.min(13,6.2*c.aspect)
+ if(s.touch&&c.aspect<1){c.rotation.x=-.27;c.filmOffset=0;c.fov=71}
  }else{
  if(round!==s.round){round=s.round;yaw=0;pitch=0;p.x=0;p.z=9;keys.clear()}
  
@@ -38,16 +41,23 @@ function World(){
  }
  if(!s.seated&&p.x===1.9&&p.z>=-3&&p.z<14)p.x=1
  c.filmOffset*=1-alpha;c.fov+=(69-c.fov)*alpha
+ if(s.touch&&!s.panel){
+ const sensitivity=s.sensitivity*2.6/Math.min(innerWidth,innerHeight)
+ yaw-=stick.dx*sensitivity
+ pitch=T.MathUtils.clamp(pitch-stick.dy*sensitivity,-1.41,1.41)
+ stick.dx=stick.dy=0
+ }
  c.rotation.set(pitch,yaw,0,'YXZ')
  const axis=(a:string,b:string)=>Number(keys.has(a))-Number(keys.has(b))
- const f=axis('KeyW','KeyS'),r=axis('KeyD','KeyA')
+ const f=axis('KeyW','KeyS')+stick.y,r=axis('KeyD','KeyA')+stick.x
  if(!s.panel&&!s.seated&&(f||r)){
- const speed=d*(keys.has('ShiftLeft')||keys.has('ShiftRight')?5.5:3.1)/Math.hypot(f,r)
+ const run=keys.has('ShiftLeft')||keys.has('ShiftRight')||Math.hypot(stick.x,stick.y)>.9
+ const speed=d*(run?5.5:3.1)/Math.max(1,Math.hypot(f,r))
  function free(x:number,z:number){return Math.abs(x)<10.56&&z<16.18&&z>-11.6&&!world.intersectionWithShape({x,y:1,z},{x:0,y:0,z:0,w:1},shape)}
  const x=p.x+(r*Math.cos(yaw)-f*Math.sin(yaw))*speed,z=p.z-(f*Math.cos(yaw)+r*Math.sin(yaw))*speed
  if(free(x,p.z))p.x=x
  if(free(p.x,z))p.z=z
- steps+=speed;if(steps>.99){steps=0;effect('step',p.x,p.z)}
+ steps+=speed*Math.hypot(f,r);if(steps>.99){steps=0;effect('step',p.x,p.z)}
  }
  p.y+=(height(p.z)+(s.seated?1.12:1.69)-p.y)*alpha
  listener(p.x,p.z,yaw)
@@ -66,8 +76,8 @@ function World(){
  </>
 }
 export default function Scene(){
- const q=useGame(s=>s.quality)
- return <Canvas dpr={[.75,1,1.5][q]} gl={{antialias:true}} onCreated={({gl})=>gl.domElement.addEventListener('webglcontextlost',()=>set({panel:'error'}))}>
+ const q=useGame(s=>s.quality),touch=useGame(s=>s.touch)
+ return <Canvas dpr={touch?[1,1.25,1.5][q]:[.75,1,1.5][q]} gl={{antialias:!get().touch}} onCreated={({gl})=>gl.domElement.addEventListener('webglcontextlost',()=>set({panel:'error'}))}>
  <PerspectiveCamera makeDefault position={[0,4,9]} near={.045} far={65}/>
  <React.Suspense fallback={null}><Physics timeStep={1/30}><World/></Physics></React.Suspense>
  </Canvas>

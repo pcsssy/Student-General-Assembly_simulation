@@ -1,4 +1,4 @@
-﻿import React,{useEffect,useState,lazy,Suspense} from 'react'
+import React,{useEffect,useState,lazy,Suspense} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Clock} from './Clock'
 import {School,AgendaList} from './Setup'
@@ -6,6 +6,8 @@ import {Recorder,Replay} from './Speech'
 import {clearSpeech,paceNames,get,set,useGame,line,phases,agendas,next,vote,speak,start,outcome} from './game'
 import {enable,say,effect} from './audio'
 import './style.css'
+import './mobile.css'
+import {Touch,touchHelp} from './Touch'
 const Scene=lazy(()=>import('./Scene'))
 const paths={
  sound:'M11 4 5 9H2v6h3l6 5z M15 8q4 4 0 8 M18 5q7 7 0 14',
@@ -19,6 +21,7 @@ const paths={
 }
 function Icon({id}:{id:keyof typeof paths}){return <svg width="21" height="21" viewBox="0 0 24 24" fill={id==='play'?'currentColor':'none'} stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round"><path d={paths[id]}/></svg>}
 function lock(){
+ if(get().touch)return
  try{document.querySelector('canvas')?.requestPointerLock()?.catch(()=>{})}catch{}
 }
 function resume(){set({panel:''});if(get().phase!==11)lock()}
@@ -40,13 +43,18 @@ function key(e:KeyboardEvent){
  return
  }
  if(s.home||s.panel||s.phase===14)return
- if(e.code==='KeyR'){open('replay');return}
- if(e.code==='Space'){e.preventDefault();request()}
- if(e.code==='KeyT')set({pace:s.pace?0:s.lastPace,lastPace:s.pace||s.lastPace})
- if(e.code==='KeyF'){effect('chair');set({seated:!s.seated})}
- if(e.code==='KeyE'&&s.near){if(s.near==='연단')request();else open(s.near==='출입구'?'exit':'npc')}
- if(e.code==='Enter'){e.preventDefault();next()}
+ if(['Space','Enter'].includes(e.code))e.preventDefault()
+ act(e.code)
  if(s.phase===11&&['1','2','3'].includes(e.key)){vote(+e.key-1);lock()}
+}
+function act(code:string){
+ const s=get()
+ if(code==='KeyR'){open('replay');return}
+ if(code==='Space')request()
+ if(code==='KeyT')set({pace:s.pace?0:s.lastPace,lastPace:s.pace||s.lastPace})
+ if(code==='KeyF'){effect('chair');set({seated:!s.seated})}
+ if(code==='KeyE'&&s.near){if(s.near==='연단')request();else open(s.near==='출입구'?'exit':'npc')}
+ if(code==='Enter')next()
 }
 const controls=[['W A S D','이동'],['마우스','둘러보기 · 잠금 불가 시 드래그'],['Shift','빠르게 이동'],['E','근처 학생·연단·출입구 이용'],['Space','손들기 · 질의응답과 자유발언에서 사용'],['F','앉기 / 일어서기'],['Enter','다음 대사 또는 순서'],['R','내 발언 다시 듣기'],['T','자동 진행 끄기 / 켜기'],['1 2 3','찬성 / 반대 / 기권'],['Esc','일시정지 / 돌아가기']]
 function Panel(){
@@ -59,11 +67,12 @@ function Panel(){
  {p==='school'&&<School/>}
  {p==='replay'&&<Replay/>}
  
- {p==='keys'&&controls.map(([k,t])=><label key={k}><kbd>{k}</kbd>{t}</label>)}
+ {p==='keys'&&(s.touch?touchHelp:controls).map(([k,t])=><label key={k}><kbd>{k}</kbd>{t}</label>)}
  {p==='settings'&&<>
  {s.home&&<button onClick={()=>open('school')}>학교 설정 · {s.school}</button>}
  <label>회의 진행<select value={s.pace} onChange={e=>set({pace:+e.target.value,lastPace:+e.target.value||s.lastPace})}>{paceNames.map((x,i)=><option key={x} value={i}>{x}</option>)}</select></label>
- {(['master','voice','fx','sensitivity'] as const).map((k,i)=><label key={k}>{['전체 음량','음성','효과음','마우스 감도'][i]}<input type="range" min={i===3?.2:0} max={i===3?3:100} step={i===3?.1:1} value={s[k]} onChange={e=>set({[k]:+e.target.value,muted:false})}/>{s[k]}</label>)}
+ {(['master','voice','fx','sensitivity'] as const).map((k,i)=><label key={k}>{['전체 음량','음성','효과음','시점 감도'][i]}<input type="range" min={i===3?.2:0} max={i===3?3:100} step={i===3?.1:1} value={s[k]} onChange={e=>set({[k]:+e.target.value,muted:false})}/>{s[k]}</label>)}
+ <label>터치 조작<input type="checkbox" checked={s.touch} onChange={e=>set({touch:e.target.checked})}/></label>
  <label>그래픽<select value={s.quality} onChange={e=>set({quality:+e.target.value})}>{['낮음','보통','높음'].map((x,i)=><option key={x} value={i}>{x}</option>)}</select></label>
  {s.home&&<label>회의 상황<select value={s.scenario} onChange={e=>set({scenario:+e.target.value})}>{['정상 진행','정족수 미달','인증 지연'].map((x,i)=><option key={x} value={i}>{x}</option>)}</select></label>}
  <button className="primary" onClick={back}>확인</button></>}
@@ -87,9 +96,14 @@ function App(){
  const s=useGame(),p=s.phase,[name,msg]=line(s)
  useEffect(()=>{document.title='학생총회 시뮬레이터 | '+s.school},[s.school])
  useEffect(()=>{
+ function hidden(){
+ const g=get()
+ if(document.hidden&&g.touch&&!g.home&&!g.panel&&g.phase!==14)open('pause')
+ }
+ document.addEventListener('visibilitychange',hidden)
  function unlock(){const g=get();if(!document.pointerLockElement&&!g.panel&&!g.home&&g.phase!==14&&g.phase!==11)open('pause')}
  window.addEventListener('keydown',key);document.addEventListener('pointerlockchange',unlock)
- return ()=>{window.removeEventListener('keydown',key);document.removeEventListener('pointerlockchange',unlock)}
+ return ()=>{document.removeEventListener('visibilitychange',hidden);window.removeEventListener('keydown',key);document.removeEventListener('pointerlockchange',unlock)}
  },[])
  useEffect(()=>{
  window.speechSynthesis?.cancel()
@@ -110,10 +124,11 @@ function App(){
  return ()=>{playback?.pause();clearInterval(ambient)}
  },[p,s.panel,s.home,msg,s.muted,s.speeches])
  if(s.panel==='error')return <Failure/>
- return <><div className="scene"><Suspense fallback={null}><Scene/></Suspense></div>
+ return <div className={s.touch?'mobile':'desktop'}><div className="scene"><Suspense fallback={null}><Scene/></Suspense></div>
  {s.home?<main>
  <button className="brand" aria-label="학교 이름 변경" onClick={()=>open('school')}><svg viewBox="0 0 44 50" width="42" fill="none" stroke="currentColor" strokeWidth="2.4"><path d="M3 4h38v21Q40 38 22 46 4 38 3 25Z"/><path d="M13 12v17l9 7 9-7V12M13 21l9 6 9-6M22 10v17"/></svg><div>{s.school}<small>학교 이름 변경　✎</small></div></button>
- <aside><button aria-label="소리" onClick={()=>set({muted:!s.muted})}><Icon id={s.muted?'mute':'sound'}/></button><button aria-label="전체 화면" onClick={()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()}><Icon id="full"/></button></aside>
+ <aside><button aria-label="소리" onClick={()=>set({muted:!s.muted})}><Icon id={s.muted?'mute':'sound'}/></button>{document.fullscreenEnabled&&<button aria-label="전체 화면" onClick={()=>void (document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{})}><Icon id="full"/></button>}</aside>
+ {s.touch&&<div className="rotateHint">가로로 돌리면 강당이 더 넓게 보여요</div>}
  <article><div className="eyebrow">STUDENT ASSEMBLY SIMULATOR</div>
  <h1>학생총회<br/>시뮬레이터</h1>
  <button className="primary" onClick={()=>{enable();start();lock()}}><Icon id="play"/>학생총회 참가하기<Icon id="arrow"/></button>
@@ -123,11 +138,13 @@ function App(){
  {!s.stored&&<div role="alert" className="storage">저장 공간을 사용할 수 없어 새로고침하면 설정이 사라집니다.</div>}<footer><span>총 {s.length}건　·　첫 안건</span>{agendas[s.agenda][0]}</footer>
  <div className="location"><Icon id="pin"/>{s.school} 대강당</div>
  </main>:p===14?<Result/>:<div className="hud" onClick={()=>{if(p!==11&&!s.panel)lock()}}>
+ {s.touch&&!s.panel&&p!==11&&<Touch act={act}/>}
  <div className="status"><b>{phases[p]}</b>　{Math.min(s.length,s.history.length+(p>=12?0:1))||1} / {s.length}　{agendas[s.agenda][0]}　·　{s.count}명</div>
- <button className="pause" onClick={e=>{e.stopPropagation();open('pause')}}>Ⅱ</button>
+ {s.touch&&p!==11&&<button className="pace" aria-label="진행 방식 변경" onClick={()=>act('KeyT')}>{s.pace?'자동':'수동'}</button>}
+ <button aria-label="일시정지" className="pause" onClick={e=>{e.stopPropagation();open('pause')}}>Ⅱ</button>
  <i/> <div className="caption"><strong>{name}　{s.reaction&&'객석 · '+s.reaction}</strong><div>{msg}</div><Clock key={[s.round,s.agenda,p,s.beat,s.speaker,s.speeches].join('-')}/>
- {p===11?<div className="votes">{['찬성','반대','기권'].map((v,i)=><button key={v} onClick={()=>{vote(i);lock()}}>{i+1}　{v}</button>)}</div>:<small>{s.near&&'E '+s.near+'　'}{[7,10].includes(p)?'':'WASD 이동'}　 F {s.seated?'일어서기':'앉기'}　 Enter 다음　{s.log.length>0?'R 다시 듣기　':''} Esc 일시정지</small>}</div></div>}
- {s.panel&&<Panel key={s.panel}/>}</>
+ {p===11?<div className="votes">{['찬성','반대','기권'].map((v,i)=><button key={v} onClick={()=>{vote(i);lock()}}>{!s.touch&&(i+1)+'　'}{v}</button>)}</div>:!s.touch&&<small>{s.near&&'E '+s.near+'　'}{[7,10].includes(p)?'':'WASD 이동'}　 F {s.seated?'일어서기':'앉기'}　 Enter 다음　{s.log.length>0?'R 다시 듣기　':''} Esc 일시정지</small>}</div></div>}
+ {s.panel&&<Panel key={s.panel}/>}</div>
 }
 function Failure(){return <div className="veil"><section><h2>강당을 열 수 없습니다</h2><p>WebGL 2와 하드웨어 가속을 지원하는 최신 브라우저에서 다시 시도해 주세요.</p><button onClick={()=>location.reload()}>다시 시도</button></section></div>}
 class Boundary extends React.Component<React.PropsWithChildren>{state={failed:false};static getDerivedStateFromError(){return {failed:true}}render(){return this.state.failed?<Failure/>:this.props.children}}
