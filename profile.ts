@@ -2,7 +2,7 @@
 import scripts from './discussion.json'
 
 const key='assembly.school.v1'
-export const defaultSchool='해온대학교'
+export const defaultSchool='수원대학교'
 export const builtin=original.length
 export const agendas=original.slice(),discussion=scripts.slice()
 export const limits=[42,220,100,160,150,150]
@@ -23,7 +23,7 @@ export function writeAgenda(fields:string[],index=agendas.length){
 }
 try{
  const saved=JSON.parse(localStorage.getItem(key)||'{}')
- if(typeof saved.school==='string'&&saved.school.trim())school=saved.school.trim().slice(0,24)
+ if(typeof saved.school==='string'&&saved.school.trim()&&(saved.version===2||saved.school.trim()!=='해온대학교'))school=saved.school.trim().slice(0,24)
  if(Array.isArray(saved.rows))for(const row of saved.rows){
  if(Array.isArray(row)&&row.length===6&&row.every((v,i)=>typeof v==='string'&&v.length<=limits[i])&&row[0].trim()&&row[1].trim())writeAgenda(row)
  }
@@ -31,6 +31,6 @@ if(Number.isInteger(saved.selected)&&agendas[saved.selected])selected=saved.sele
  if([1,3,5].includes(saved.length))sessionLength=saved.length
 }catch{}
 export function persist(name:string,selected:number,length:number){
- try{localStorage.setItem(key,JSON.stringify({school:name,selected,length,rows:agendas.slice(builtin)}));return true}catch{return false}
+ try{localStorage.setItem(key,JSON.stringify({version:2,school:name,selected,length,rows:agendas.slice(builtin)}));return true}catch{return false}
 }
 

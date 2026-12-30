@@ -88,7 +88,7 @@ export function hall(){
  plane(label('←    나가는 곳    EXIT','#08735d'),k*5,5.6,16.35,2.5,.36,Math.PI)
  for(let j=0;j<4;j++){
  const z=-3+j*5
- const flag=paint(c=>{c.fillStyle=j%2?'#871f30':'#142d58';c.fillRect(0,0,320,1024);c.textAlign='center';c.fillStyle='#f7d897';c.font='bold 155px Georgia';c.fillText('H',160,198);c.fillStyle='white';c.font='bold 85px Malgun Gothic';[...'해온대학교'].forEach((ch,i)=>c.fillText(ch,160,388+i*124))},320,1024)
+ const flag=paint(()=>{},320,1024)
  flags.push(flag);plane(flag,k*10.84,6.3,z,1.6,4.95,-k*Math.PI/2)
  }
  }

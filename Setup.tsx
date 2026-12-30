@@ -6,7 +6,7 @@ export function School(){
  const s=useGame()
  const [name,change]=useState(s.school)
  return <form className="editor" onSubmit={e=>{e.preventDefault();if(name.trim())saveProfile(name.trim(),s.agenda)}}>
- <label>대학교 이름<input autoFocus placeholder="예) 해온대학교" value={name} maxLength={24} onChange={e=>change(e.target.value)}/></label>
+ <label>대학교 이름<input autoFocus placeholder={'예) '+defaultSchool} value={name} maxLength={24} onChange={e=>change(e.target.value)}/></label>
  <p>강당 현수막과 전광판, 진행자의 안내, 결과 카드에 표시됩니다. 학교와 안건은 이 브라우저에 저장됩니다.</p>
  <button className="primary" disabled={!name.trim()}>학교 이름 적용</button>
  <button type="button" onClick={()=>change(defaultSchool)}>기본 이름으로 되돌리기</button></form>
